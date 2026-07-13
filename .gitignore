@@ -1,0 +1,8 @@
+# Ignorar dependências
+imports-frontend/node_modules/
+imports-backend/node_modules/
+
+# Ignorar arquivos locais e secretos
+imports-backend/.env
+imports-backend/database.db
+imports-frontend/dist/
