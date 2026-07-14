@@ -7,15 +7,11 @@ dotenv.config();
 
 const app = express();
 
-// Configura o CORS para aceitar requisições do seu local e, no futuro, da URL da Vercel
-app.use(cors({
-  origin: '*' 
-}));
+app.use(cors({ origin: '*' }));
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
 
-// Configuração de conexão MySQL resiliente para a Aiven
 let pool;
 if (process.env.DATABASE_URL) {
   try {
@@ -24,38 +20,34 @@ if (process.env.DATABASE_URL) {
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
-      ssl: {
-        rejectUnauthorized: false // Necessário para conexões seguras com a Aiven em ambientes de nuvem (Render)
-      }
+      ssl: { rejectUnauthorized: false }
     });
     console.log("📦 Conexão com o MySQL configurada!");
   } catch (err) {
     console.error("❌ Erro ao configurar o pool do MySQL:", err.message);
   }
 } else {
-  console.log("⚠️ DATABASE_URL não encontrada. Servidor rodando sem banco de dados configurado.");
+  console.log("⚠️ DATABASE_URL não encontrada.");
 }
 
 // ==================== ROTAS DE PRODUTOS ====================
 
-// Listar todos os produtos
 app.get('/api/produtos', async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT * FROM produtos ORDER BY id DESC');
     res.json(rows);
   } catch (error) {
     console.error(error);
-    res.status(500).json({ error: 'Erro ao buscar produtos no banco de dados.' });
+    res.status(500).json({ error: 'Erro ao buscar produtos.' });
   }
 });
 
-// Cadastrar novo produto
 app.post('/api/produtos', async (req, res) => {
   const { nome, categoria, quantidade, compra, venda } = req.body;
   try {
     const [result] = await pool.query(
       'INSERT INTO produtos (nome, categoria, quantidade, compra, venda) VALUES (?, ?, ?, ?, ?)',
-      [nome, categoria, quantidade, compra, venda]
+      [String(nome).trim(), String(categoria).trim(), Number(quantidade), Number(compra), Number(venda)]
     );
     res.status(201).json({ id: result.insertId, nome, categoria, quantidade, compra, venda });
   } catch (error) {
@@ -64,7 +56,6 @@ app.post('/api/produtos', async (req, res) => {
   }
 });
 
-// Remover produto do estoque
 app.delete('/api/produtos/:id', async (req, res) => {
   const { id } = req.params;
   try {
@@ -78,7 +69,6 @@ app.delete('/api/produtos/:id', async (req, res) => {
 
 // ==================== ROTAS DE VENDAS ====================
 
-// Listar histórico de vendas
 app.get('/api/vendas', async (req, res) => {
   try {
     const query = `
@@ -95,12 +85,12 @@ app.get('/api/vendas', async (req, res) => {
   }
 });
 
-// Registrar nova venda (Abate 1 unidade do estoque automaticamente)
 app.post('/api/vendas', async (req, res) => {
-  const { produtoId, cliente, valorVenda, data } = req.body;
+  const { produtoId, cliente, valorVenda, quantidade, data } = req.body;
+  const qtdVenda = Number(quantidade) || 1;
 
   try {
-    // 1. Verificar se o produto existe e tem estoque
+    // 1. Verificar estoque disponível
     const [produtos] = await pool.query('SELECT quantidade FROM produtos WHERE id = ?', [produtoId]);
     
     if (produtos.length === 0) {
@@ -108,35 +98,36 @@ app.post('/api/vendas', async (req, res) => {
     }
 
     const produto = produtos[0];
-    if (produto.quantidade < 1) {
-      return res.status(400).json({ error: 'Este produto está esgotado no estoque.' });
+    if (produto.quantidade < qtdVenda) {
+      return res.status(400).json({ error: `Estoque insuficiente. Disponível: ${produto.quantidade}` });
     }
 
-    // 2. Registrar a venda
+    // 2. Registrar a venda (Garante que a quantidade vendida seja gravada na tabela vendas)
     const [result] = await pool.query(
-      'INSERT INTO vendas (produtoId, cliente, valorVenda, data) VALUES (?, ?, ?, ?)',
-      [produtoId, cliente, valorVenda, data]
+      'INSERT INTO vendas (produtoId, cliente, valorVenda, quantidade, data) VALUES (?, ?, ?, ?, ?)',
+      [parseInt(produtoId), String(cliente).trim(), Number(valorVenda), qtdVenda, data]
     );
 
-    // 3. Atualizar estoque do produto (-1 unidade)
-    await pool.query('UPDATE produtos SET quantidade = quantidade - 1 WHERE id = ?', [produtoId]);
+    // 3. Abater o estoque na quantidade correta
+    await pool.query('UPDATE produtos SET quantidade = quantidade - ? WHERE id = ?', [qtdVenda, produtoId]);
 
-    res.status(201).json({ id: result.insertId, produtoId, cliente, valorVenda, data });
+    res.status(201).json({ id: result.insertId, produtoId, cliente, valorVenda, quantidade: qtdVenda, data });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Erro ao registrar venda.' });
   }
 });
 
-// Cancelar/Remover registro de venda (Devolve 1 unidade ao estoque automaticamente)
 app.delete('/api/vendas/:id', async (req, res) => {
   const { id } = req.params;
   try {
-    const [vendas] = await pool.query('SELECT produtoId FROM vendas WHERE id = ?', [id]);
+    // Busca a venda para saber qual produto e a quantidade exata a ser estornada
+    const [vendas] = await pool.query('SELECT produtoId, quantidade FROM vendas WHERE id = ?', [id]);
     
     if (vendas.length > 0) {
       const venda = vendas[0];
-      await pool.query('UPDATE produtos SET quantidade = quantidade + 1 WHERE id = ?', [venda.produtoId]);
+      const qtdEstorno = Number(venda.quantidade) || 1;
+      await pool.query('UPDATE produtos SET quantidade = quantidade + ? WHERE id = ?', [qtdEstorno, venda.produtoId]);
     }
 
     await pool.query('DELETE FROM vendas WHERE id = ?', [id]);
@@ -147,7 +138,6 @@ app.delete('/api/vendas/:id', async (req, res) => {
   }
 });
 
-// Rota de Status (Excelente para o Render monitorar se o backend está ativo)
 app.get('/status', (req, res) => {
   res.json({ status: "online", database: pool ? "connected" : "disconnected" });
 });
