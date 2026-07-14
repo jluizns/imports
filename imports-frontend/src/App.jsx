@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { DollarSign, Wallet, PlusCircle, Search, Trash2, Tag, ShoppingCart, Package, User, Calendar, TrendingUp } from 'lucide-react';
+import { DollarSign, Wallet, PlusCircle, Search, Trash2, Tag, ShoppingCart, Package, User, Calendar, TrendingUp, Hash } from 'lucide-react';
 
 const API_URL = 'https://imports-4l1v.onrender.com/api';
 
@@ -21,6 +21,7 @@ export default function App() {
   const [vendaProdutoId, setVendaProdutoId] = useState('');
   const [vendaCliente, setVendaCliente] = useState('');
   const [vendaValor, setVendaValor] = useState('');
+  const [vendaQuantidade, setVendaQuantidade] = useState('1'); // Quantidade da venda padrão
   const [vendaData, setVendaData] = useState(new Date().toISOString().split('T')[0]);
   const [buscaVendas, setBuscaVendas] = useState('');
 
@@ -68,30 +69,44 @@ export default function App() {
     }
   };
 
-  // REGISTRAR VENDA NO BANCO
+  // REGISTRAR VENDA NO BANCO (COM MULTIPLICIDADE)
   const handleRegistrarVenda = async (e) => {
     e.preventDefault();
-    if (!vendaProdutoId || !vendaCliente || !vendaValor || !vendaData) {
-      alert("Por favor, preencha todos os campos da venda.");
+    const qtd = Number(vendaQuantidade);
+
+    if (!vendaProdutoId || !vendaCliente || !vendaValor || !vendaData || !qtd || qtd < 1) {
+      alert("Por favor, preencha todos os campos corretamente.");
       return;
     }
 
     const produtoSelecionado = produtos.find(p => p.id === parseInt(vendaProdutoId));
-    if (!produtoSelecionado || produtoSelecionado.quantidade < 1) {
-      alert("Atenção! Esse produto está esgotado no estoque.");
+    if (!produtoSelecionado) {
+      alert("Selecione um produto válido.");
+      return;
+    }
+
+    if (produtoSelecionado.quantidade < qtd) {
+      alert(`Atenção! Estoque insuficiente. Você só tem ${produtoSelecionado.quantidade} un. disponíveis deste item.`);
       return;
     }
 
     try {
+      // Enviamos a quantidade para o back-end processar
       const novaVenda = {
         produtoId: parseInt(vendaProdutoId),
         cliente: String(vendaCliente).trim(),
-        valorVenda: Number(vendaValor),
+        valorVenda: Number(vendaValor), // Valor unitário de venda
+        quantidade: qtd, // Enviamos a quantidade junto
         data: vendaData
       };
+      
       await axios.post(`${API_URL}/vendas`, novaVenda);
       await carregarDados();
-      setVendaProdutoId(''); setVendaCliente(''); setVendaValor('');
+      
+      setVendaProdutoId(''); 
+      setVendaCliente(''); 
+      setVendaValor(''); 
+      setVendaQuantidade('1');
     } catch (error) {
       alert("Erro ao registrar a venda.");
     }
@@ -132,9 +147,9 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen font-sans antialiased bg-slate-950 text-slate-100">
-      {/* HEADER RESPONSIVO */}
-      <header className="sticky top-0 z-50 border-b border-slate-800 bg-slate-900/50 backdrop-blur">
+    <div className="min-h-screen font-sans antialiased bg-slate-950 text-slate-100 pb-12">
+      {/* HEADER TOTALMENTE RESPONSIVO */}
+      <header className="sticky top-0 z-50 border-b border-slate-800 bg-slate-900/80 backdrop-blur">
         <div className="flex flex-col items-center justify-between gap-4 px-4 py-4 mx-auto max-w-7xl sm:flex-row">
           <div className="flex items-center gap-3">
             <div className="p-2 font-bold rounded-lg bg-cyan-500 text-slate-950">A&E</div>
@@ -144,45 +159,45 @@ export default function App() {
           <div className="flex justify-center w-full p-1 border bg-slate-950 rounded-xl border-slate-800 sm:w-auto">
             <button 
               onClick={() => setAbaAtiva('estoque')} 
-              className={`flex-1 sm:flex-initial px-4 py-2 text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2 ${abaAtiva === 'estoque' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`flex-1 sm:flex-initial px-5 py-2.5 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 ${abaAtiva === 'estoque' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'}`}
             >
-              <Package size={16} /> Estoque
+              <Package size={18} /> Estoque
             </button>
             <button 
               onClick={() => setAbaAtiva('vendas')} 
-              className={`flex-1 sm:flex-initial px-4 py-2 text-sm font-medium rounded-lg transition-colors flex items-center justify-center gap-2 ${abaAtiva === 'vendas' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`flex-1 sm:flex-initial px-5 py-2.5 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 ${abaAtiva === 'vendas' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'}`}
             >
-              <ShoppingCart size={16} /> Vendas
+              <ShoppingCart size={18} /> Vendas
             </button>
           </div>
         </div>
       </header>
 
       <main className="px-4 py-6 mx-auto max-w-7xl md:py-8">
-        {/* CARDS DE RESUMO DO DASHBOARD */}
+        {/* CARDS DE DASHBOARD RESPONSIVOS (Um embaixo do outro no celular, lado a lado no PC) */}
         <div className="grid grid-cols-1 gap-4 mb-8 sm:grid-cols-2">
-          <div className="flex items-center gap-4 p-4 border bg-slate-900 rounded-xl border-slate-800">
-            <div className="p-3 rounded-lg bg-blue-500/10 text-blue-400">
-              <Wallet size={24} />
+          <div className="flex items-center gap-4 p-5 border bg-slate-900 rounded-xl border-slate-800">
+            <div className="p-3.5 rounded-lg bg-blue-500/10 text-blue-400">
+              <Wallet size={26} />
             </div>
             <div>
-              <p className="text-xs text-slate-400 uppercase">Total Investido (Estoque)</p>
-              <p className="text-2xl font-bold text-slate-100">R$ {totalInvestidoEstoque.toFixed(2)}</p>
+              <p className="text-[11px] text-slate-400 uppercase font-medium tracking-wider">Total Investido (Estoque)</p>
+              <p className="text-2xl font-black text-slate-100">R$ {totalInvestidoEstoque.toFixed(2)}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 p-4 border bg-slate-900 rounded-xl border-slate-800">
-            <div className="p-3 rounded-lg bg-emerald-500/10 text-emerald-400">
-              <TrendingUp size={24} />
+          <div className="flex items-center gap-4 p-5 border bg-slate-900 rounded-xl border-slate-800">
+            <div className="p-3.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <TrendingUp size={26} />
             </div>
             <div>
-              <p className="text-xs text-slate-400 uppercase">Lucro Real (Vendas)</p>
-              <p className="text-2xl font-bold text-emerald-400">R$ {lucroRealVendas.toFixed(2)}</p>
+              <p className="text-[11px] text-slate-400 uppercase font-medium tracking-wider">Lucro Real (Vendas)</p>
+              <p className="text-2xl font-black text-emerald-400">R$ {lucroRealVendas.toFixed(2)}</p>
             </div>
           </div>
         </div>
 
-        {/* CONTEÚDO DA ABA DE ESTOQUE */}
+        {/* ABA DE ESTOQUE */}
         {abaAtiva === 'estoque' && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Formulário Novo Produto */}
@@ -192,80 +207,81 @@ export default function App() {
               </h2>
               <form onSubmit={handleAdicionarProduto} className="space-y-4">
                 <div>
-                  <label className="block mb-1 text-xs text-slate-400 uppercase">Nome do Produto</label>
-                  <input type="text" value={nome} onChange={e => setNome(e.target.value)} className="w-full p-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500" placeholder="Ex: iPhone 13 Pro Max" />
+                  <label className="block mb-1 text-xs text-slate-400 uppercase font-semibold">Nome do Produto</label>
+                  <input type="text" value={nome} onChange={e => setNome(e.target.value)} className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500 text-slate-100 placeholder-slate-600" placeholder="Ex: iPhone 13 Pro Max" />
                 </div>
                 <div>
-                  <label className="block mb-1 text-xs text-slate-400 uppercase">Categoria</label>
-                  <input type="text" value={categoria} onChange={e => setCategoria(e.target.value)} className="w-full p-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500" placeholder="Ex: Smartphones" />
+                  <label className="block mb-1 text-xs text-slate-400 uppercase font-semibold">Categoria</label>
+                  <input type="text" value={categoria} onChange={e => setCategoria(e.target.value)} className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500 text-slate-100 placeholder-slate-600" placeholder="Ex: Smartphones" />
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block mb-1 text-xs text-slate-400 uppercase">Qtd</label>
-                    <input type="number" value={quantidade} onChange={e => setQuantidade(e.target.value)} className="w-full p-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500" placeholder="10" />
+                    <label className="block mb-1 text-[10px] text-slate-400 uppercase font-semibold">Qtd</label>
+                    <input type="number" value={quantidade} onChange={e => setQuantidade(e.target.value)} className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500 text-slate-100" placeholder="10" />
                   </div>
                   <div>
-                    <label className="block mb-1 text-xs text-slate-400 uppercase">Compra (R$)</label>
-                    <input type="number" step="0.01" value={compra} onChange={e => setCompra(e.target.value)} className="w-full p-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500" placeholder="5000" />
+                    <label className="block mb-1 text-[10px] text-slate-400 uppercase font-semibold">Compra (R$)</label>
+                    <input type="number" step="0.01" value={compra} onChange={e => setCompra(e.target.value)} className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500 text-slate-100" placeholder="5000" />
                   </div>
                   <div>
-                    <label className="block mb-1 text-xs text-slate-400 uppercase">Venda (R$)</label>
-                    <input type="number" step="0.01" value={venda} onChange={e => setVenda(e.target.value)} className="w-full p-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500" placeholder="6500" />
+                    <label className="block mb-1 text-[10px] text-slate-400 uppercase font-semibold">Venda (R$)</label>
+                    <input type="number" step="0.01" value={venda} onChange={e => setVenda(e.target.value)} className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500 text-slate-100" placeholder="6500" />
                   </div>
                 </div>
-                <button type="submit" className="w-full py-3 mt-2 text-sm font-bold transition-all rounded-lg bg-cyan-500 text-slate-950 hover:bg-cyan-400">
+                <button type="submit" className="w-full py-3.5 mt-2 text-sm font-bold transition-all rounded-lg bg-cyan-500 text-slate-950 hover:bg-cyan-400 shadow-lg shadow-cyan-500/10">
                   Adicionar ao Estoque
                 </button>
               </form>
             </div>
 
-            {/* Listagem do Estoque */}
+            {/* Listagem do Estoque (Com visual adaptável para Celular) */}
             <div className="p-5 border bg-slate-900 rounded-xl border-slate-800 lg:col-span-2">
-              <div className="flex flex-col gap-4 mb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-4 mb-5 sm:flex-row sm:items-center sm:justify-between">
                 <h2 className="text-lg font-bold text-slate-200">Produtos no Estoque</h2>
                 <div className="relative">
-                  <Search className="absolute left-3 top-2.5 text-slate-500" size={16} />
+                  <Search className="absolute left-3 top-3 text-slate-500" size={16} />
                   <input 
                     type="text" 
                     value={buscaEstoque} 
                     onChange={e => setBuscaEstoque(e.target.value)}
                     placeholder="Buscar produto ou categoria..." 
-                    className="w-full pl-9 pr-4 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500 sm:w-64"
+                    className="w-full pl-9 pr-4 py-2.5 text-xs bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-cyan-500 sm:w-64 text-slate-100"
                   />
                 </div>
               </div>
 
-              <div className="overflow-x-auto border rounded-lg border-slate-800">
+              {/* Tabela de PC / Cards de Celular */}
+              <div className="hidden md:block overflow-x-auto border rounded-lg border-slate-800">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="text-xs border-b bg-slate-950 border-slate-800 text-slate-400">
-                      <th className="p-3">Produto</th>
-                      <th className="p-3">Categoria</th>
-                      <th className="p-3">Qtd</th>
-                      <th className="p-3">Compra</th>
-                      <th className="p-3">Venda</th>
-                      <th className="p-3 text-center">Ações</th>
+                      <th className="p-3.5">Produto</th>
+                      <th className="p-3.5">Categoria</th>
+                      <th className="p-3.5">Qtd</th>
+                      <th className="p-3.5">Compra</th>
+                      <th className="p-3.5">Venda</th>
+                      <th className="p-3.5 text-center">Ações</th>
                     </tr>
                   </thead>
                   <tbody className="text-sm divide-y divide-slate-800">
                     {produtosFiltrados.length === 0 ? (
                       <tr>
-                        <td colSpan="6" className="py-8 text-center text-slate-500">Nenhum produto cadastrado ou encontrado.</td>
+                        <td colSpan="6" className="py-8 text-center text-slate-500">Nenhum produto encontrado.</td>
                       </tr>
                     ) : (
                       produtosFiltrados.map(p => (
                         <tr key={p.id} className="hover:bg-slate-800/30">
-                          <td className="p-3 font-semibold text-slate-200">{p.nome}</td>
-                          <td className="p-3 text-slate-400">{p.categoria}</td>
-                          <td className="p-3">
+                          <td className="p-3.5 font-semibold text-slate-200">{p.nome}</td>
+                          <td className="p-3.5 text-slate-400">{p.categoria}</td>
+                          <td className="p-3.5">
                             <span className={`px-2 py-0.5 rounded text-xs font-bold ${p.quantidade < 3 ? 'bg-rose-500/10 text-rose-400' : 'bg-slate-800 text-slate-300'}`}>
                               {p.quantidade} un
                             </span>
                           </td>
-                          <td className="p-3 font-mono text-slate-300">R$ {Number(p.compra).toFixed(2)}</td>
-                          <td className="p-3 font-mono text-cyan-400">R$ {Number(p.venda).toFixed(2)}</td>
-                          <td className="p-3 text-center">
-                            <button onClick={() => handleDeletarProduto(p.id)} className="p-1.5 transition-colors rounded text-rose-500 hover:bg-rose-500/10">
+                          <td className="p-3.5 font-mono text-slate-300">R$ {Number(p.compra).toFixed(2)}</td>
+                          <td className="p-3.5 font-mono text-cyan-400 font-semibold">R$ {Number(p.venda).toFixed(2)}</td>
+                          <td className="p-3.5 text-center">
+                            <button onClick={() => handleDeletarProduto(p.id)} className="p-2 transition-colors rounded text-rose-500 hover:bg-rose-500/10">
                               <Trash2 size={16} />
                             </button>
                           </td>
@@ -275,21 +291,50 @@ export default function App() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Visual Celular: Lista de Cards super limpa */}
+              <div className="md:hidden space-y-3">
+                {produtosFiltrados.length === 0 ? (
+                  <p className="text-center text-slate-500 py-6">Nenhum produto cadastrado.</p>
+                ) : (
+                  produtosFiltrados.map(p => (
+                    <div key={p.id} className="p-4 bg-slate-950 border border-slate-800/60 rounded-xl flex justify-between items-center">
+                      <div>
+                        <h3 className="font-bold text-slate-100 text-base">{p.nome}</h3>
+                        <p className="text-xs text-slate-500 mb-2">{p.categoria}</p>
+                        <div className="flex gap-3 text-xs">
+                          <span className="text-slate-400">Pág: R$ {Number(p.compra).toFixed(0)}</span>
+                          <span className="text-cyan-400 font-bold">Vend: R$ {Number(p.venda).toFixed(0)}</span>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-3">
+                        <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${p.quantidade < 3 ? 'bg-rose-500/10 text-rose-400' : 'bg-slate-800 text-slate-300'}`}>
+                          {p.quantidade} un
+                        </span>
+                        <button onClick={() => handleDeletarProduto(p.id)} className="p-2 transition-colors rounded-lg bg-rose-500/10 text-rose-500">
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
             </div>
           </div>
         )}
 
-        {/* CONTEÚDO DA ABA DE VENDAS */}
+        {/* ABA DE VENDAS */}
         {abaAtiva === 'vendas' && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            {/* Formulário Nova Venda */}
+            {/* Formulário Nova Venda com Campo de Quantidade */}
             <div className="p-5 border bg-slate-900 rounded-xl border-slate-800 h-fit">
               <h2 className="flex items-center gap-2 mb-4 text-lg font-bold text-slate-200">
                 <ShoppingCart className="text-emerald-400" size={20} /> Registrar Venda
               </h2>
               <form onSubmit={handleRegistrarVenda} className="space-y-4">
                 <div>
-                  <label className="block mb-1 text-xs text-slate-400 uppercase">Selecionar Produto</label>
+                  <label className="block mb-1 text-xs text-slate-400 uppercase font-semibold">Selecionar Produto</label>
                   <select 
                     value={vendaProdutoId} 
                     onChange={e => {
@@ -297,7 +342,7 @@ export default function App() {
                       const prod = produtos.find(p => p.id === parseInt(e.target.value));
                       if (prod) setVendaValor(prod.venda);
                     }} 
-                    className="w-full p-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg text-slate-100 focus:outline-none focus:border-emerald-500"
+                    className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg text-slate-100 focus:outline-none focus:border-emerald-500"
                   >
                     <option value="">Selecione um item...</option>
                     {produtos.map(p => (
@@ -308,50 +353,72 @@ export default function App() {
                   </select>
                 </div>
                 <div>
-                  <label className="block mb-1 text-xs text-slate-400 uppercase">Nome do Cliente</label>
-                  <input type="text" value={vendaCliente} onChange={e => setVendaCliente(e.target.value)} className="w-full p-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500" placeholder="Ex: Maria Oliveira" />
+                  <label className="block mb-1 text-xs text-slate-400 uppercase font-semibold">Nome do Cliente</label>
+                  <input type="text" value={vendaCliente} onChange={e => setVendaCliente(e.target.value)} className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-100 placeholder-slate-600" placeholder="Ex: Maria Oliveira" />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block mb-1 text-xs text-slate-400 uppercase">Valor de Venda (R$)</label>
-                    <input type="number" step="0.01" value={vendaValor} onChange={e => setVendaValor(e.target.value)} className="w-full p-2.5 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500" placeholder="0.00" />
+                
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <label className="block mb-1 text-[10px] text-slate-400 uppercase font-semibold">Preço Unitário (R$)</label>
+                    <input type="number" step="0.01" value={vendaValor} onChange={e => setVendaValor(e.target.value)} className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-100" placeholder="0.00" />
                   </div>
                   <div>
-                    <label className="block mb-1 text-xs text-slate-400 uppercase">Data</label>
-                    <input type="date" value={vendaData} onChange={e => setVendaData(e.target.value)} className="w-full p-2 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-100" />
+                    <label className="block mb-1 text-[10px] text-slate-400 uppercase font-semibold">Qtd Vendida</label>
+                    <input 
+                      type="number" 
+                      min="1" 
+                      value={vendaQuantidade} 
+                      onChange={e => setVendaQuantidade(e.target.value)} 
+                      className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-100" 
+                      placeholder="1" 
+                    />
                   </div>
                 </div>
-                <button type="submit" className="w-full py-3 mt-2 text-sm font-bold transition-all rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400">
+
+                <div>
+                  <label className="block mb-1 text-xs text-slate-400 uppercase font-semibold">Data</label>
+                  <input type="date" value={vendaData} onChange={e => setVendaData(e.target.value)} className="w-full p-3 text-sm bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-100" />
+                </div>
+
+                {vendaProdutoId && (
+                  <div className="p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-lg text-xs text-emerald-400 flex justify-between font-medium">
+                    <span>Total da Venda:</span>
+                    <span>R$ {(Number(vendaValor || 0) * Number(vendaQuantidade || 1)).toFixed(2)}</span>
+                  </div>
+                )}
+
+                <button type="submit" className="w-full py-3.5 mt-2 text-sm font-bold transition-all rounded-lg bg-emerald-500 text-slate-950 hover:bg-emerald-400 shadow-lg shadow-emerald-500/10">
                   Confirmar Venda
                 </button>
               </form>
             </div>
 
-            {/* Listagem do Histórico de Vendas */}
+            {/* Listagem do Histórico de Vendas (Com visual adaptável para Celular) */}
             <div className="p-5 border bg-slate-900 rounded-xl border-slate-800 lg:col-span-2">
-              <div className="flex flex-col gap-4 mb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-4 mb-5 sm:flex-row sm:items-center sm:justify-between">
                 <h2 className="text-lg font-bold text-slate-200">Histórico de Vendas</h2>
                 <div className="relative">
-                  <Search className="absolute left-3 top-2.5 text-slate-500" size={16} />
+                  <Search className="absolute left-3 top-3 text-slate-500" size={16} />
                   <input 
                     type="text" 
                     value={buscaVendas} 
                     onChange={e => setBuscaVendas(e.target.value)}
                     placeholder="Buscar por cliente, produto ou data..." 
-                    className="w-full pl-9 pr-4 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500 sm:w-64"
+                    className="w-full pl-9 pr-4 py-2.5 text-xs bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500 sm:w-64 text-slate-100"
                   />
                 </div>
               </div>
 
-              <div className="overflow-x-auto border rounded-lg border-slate-800">
+              {/* Tabela de Vendas de PC */}
+              <div className="hidden md:block overflow-x-auto border rounded-lg border-slate-800">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="text-xs border-b bg-slate-950 border-slate-800 text-slate-400">
-                      <th className="p-3">Data</th>
-                      <th className="p-3">Cliente</th>
-                      <th className="p-3">Produto Vendido</th>
-                      <th className="p-3 text-right">Valor Venda</th>
-                      <th className="p-3 text-center">Ações</th>
+                      <th className="p-3.5">Data</th>
+                      <th className="p-3.5">Cliente</th>
+                      <th className="p-3.5">Produto Vendido</th>
+                      <th className="p-3.5 text-right">Valor Venda</th>
+                      <th className="p-3.5 text-center">Ações</th>
                     </tr>
                   </thead>
                   <tbody className="text-sm divide-y divide-slate-800">
@@ -362,12 +429,12 @@ export default function App() {
                     ) : (
                       vendasFiltradas.map(v => (
                         <tr key={v.id} className="hover:bg-slate-800/30">
-                          <td className="p-3 text-slate-400">{v.data.split('-').reverse().join('/')}</td>
-                          <td className="p-3 font-medium text-slate-200">{v.cliente}</td>
-                          <td className="p-3 text-slate-300">{v.nomeProduto || `Item #${v.produtoId}`}</td>
-                          <td className="p-3 text-right font-mono text-emerald-400 font-semibold">R$ {Number(v.valorVenda).toFixed(2)}</td>
-                          <td className="p-3 text-center">
-                            <button onClick={() => handleDeletarVenda(v.id)} className="p-1.5 transition-colors rounded text-rose-500 hover:bg-rose-500/10">
+                          <td className="p-3.5 text-slate-400">{v.data.split('-').reverse().join('/')}</td>
+                          <td className="p-3.5 font-medium text-slate-200">{v.cliente}</td>
+                          <td className="p-3.5 text-slate-300">{v.nomeProduto || `Item #${v.produtoId}`}</td>
+                          <td className="p-3.5 text-right font-mono text-emerald-400 font-bold">R$ {Number(v.valorVenda).toFixed(2)}</td>
+                          <td className="p-3.5 text-center">
+                            <button onClick={() => handleDeletarVenda(v.id)} className="p-2 transition-colors rounded text-rose-500 hover:bg-rose-500/10">
                               <Trash2 size={16} />
                             </button>
                           </td>
@@ -377,6 +444,34 @@ export default function App() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Visual Celular: Histórico em Cards robustos e organizados */}
+              <div className="md:hidden space-y-3">
+                {vendasFiltradas.length === 0 ? (
+                  <p className="text-center text-slate-500 py-6">Nenhuma venda registrada.</p>
+                ) : (
+                  vendasFiltradas.map(v => (
+                    <div key={v.id} className="p-4 bg-slate-950 border border-slate-800/60 rounded-xl flex justify-between items-center">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-[10px] text-slate-500 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">{v.data.split('-').reverse().join('/')}</span>
+                          <span className="text-xs text-slate-400 font-semibold">{v.cliente}</span>
+                        </div>
+                        <h4 className="font-bold text-slate-100 text-sm">{v.nomeProduto || `Item #${v.produtoId}`}</h4>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-extrabold text-emerald-400 font-mono">
+                          R$ {Number(v.valorVenda).toFixed(0)}
+                        </span>
+                        <button onClick={() => handleDeletarVenda(v.id)} className="p-2 transition-colors rounded-lg bg-rose-500/10 text-rose-500">
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
             </div>
           </div>
         )}
