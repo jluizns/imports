@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { DollarSign, Wallet, PlusCircle, Search, Trash2, Tag, ShoppingCart, Package, User, Calendar, TrendingUp } from 'lucide-react';
 
-const API_URL = 'http://localhost:3000/api';
+const API_URL = 'https://imports-4l1v.onrender.com/api';
 
 export default function App() {
   const [abaAtiva, setAbaAtiva] = useState('estoque');
